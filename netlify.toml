@@ -1,0 +1,9 @@
+# Netlify (also works as a reference for Cloudflare Pages: root = web, build = npm run build, output = dist).
+# Cross-origin isolation headers come from web/public/_headers.
+[build]
+  base = "web"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

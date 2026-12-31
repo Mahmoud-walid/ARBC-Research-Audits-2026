@@ -1,0 +1,9 @@
+NAME E5
+ROWS
+ N  obj
+COLUMNS
+    x  obj  1
+BOUNDS
+ LO BND  x  3
+ SC BND  x  10
+ENDATA
