@@ -4,6 +4,7 @@
 // (O(nnz) per leaf instead of the Lean List-based O(vars·rows)).
 
 import type { CertModel, LinRow, ProofNode } from './proof'
+import { L } from '../lib/i18n'
 
 export interface KernelOptions {
   /** Strict mode: a DI leaf is only accepted when every variable with an objective coefficient is integer. */
@@ -12,7 +13,7 @@ export interface KernelOptions {
 
 export interface KernelFailure {
   check: 'sx' | 'eps' | 'wellFormed' | 'primal' | 'tree'
-  message: string
+  message: L
   path?: string
 }
 
@@ -40,26 +41,26 @@ function satRow(xVals: bigint[], r: LinRow): boolean {
   return r.sense === 'le' ? v <= r.rhs : r.sense === 'ge' ? v >= r.rhs : v === r.rhs
 }
 
-export function checkWellFormed(m: CertModel): string | null {
+export function checkWellFormed(m: CertModel): L | null {
   const ids = new Set<number>()
   for (const v of m.vars) {
-    if (ids.has(v.idx)) return `رقم المتغير ${v.idx} مكرر`
+    if (ids.has(v.idx)) return L(`رقم المتغير ${v.idx} مكرر`, `duplicate variable index ${v.idx}`)
     ids.add(v.idx)
   }
-  for (const [j] of m.obj) if (!ids.has(j)) return `دالة الهدف تشير لمتغير غير معرّف ${j}`
+  for (const [j] of m.obj) if (!ids.has(j)) return L(`دالة الهدف تشير لمتغير غير معرّف ${j}`, `objective refers to undeclared variable ${j}`)
   for (let i = 0; i < m.rows.length; i++)
-    for (const [j] of m.rows[i].terms) if (!ids.has(j)) return `الصف ${i} يشير لمتغير غير معرّف ${j}`
+    for (const [j] of m.rows[i].terms) if (!ids.has(j)) return L(`الصف ${i} يشير لمتغير غير معرّف ${j}`, `row ${i} refers to undeclared variable ${j}`)
   return null
 }
 
-export function checkPrimal(m: CertModel, sx: bigint, xVals: bigint[]): string | null {
-  if (!(sx > 0n)) return 'Sx ≤ 0'
-  for (let i = 0; i < m.rows.length; i++) if (!satRow(xVals, m.rows[i])) return `الحل يخالف الصف ${i}`
+export function checkPrimal(m: CertModel, sx: bigint, xVals: bigint[]): L | null {
+  if (!(sx > 0n)) return L('Sx ≤ 0', 'Sx ≤ 0')
+  for (let i = 0; i < m.rows.length; i++) if (!satRow(xVals, m.rows[i])) return L(`الحل يخالف الصف ${i}`, `primal point violates row ${i}`)
   for (const v of m.vars) {
     const x = lookupX(xVals, v.idx)
-    if (!(v.lb <= x && x <= v.ub)) return `الحل يخالف حدود المتغير ${v.idx}`
+    if (!(v.lb <= x && x <= v.ub)) return L(`الحل يخالف حدود المتغير ${v.idx}`, `primal point violates the bounds of variable ${v.idx}`)
   }
-  for (const v of m.vars) if (v.isInt && lookupX(xVals, v.idx) % sx !== 0n) return `المتغير الصحيح ${v.idx} ليس من مضاعفات Sx`
+  for (const v of m.vars) if (v.isInt && lookupX(xVals, v.idx) % sx !== 0n) return L(`المتغير الصحيح ${v.idx} ليس من مضاعفات Sx`, `integer variable ${v.idx} is not a multiple of Sx`)
   return null
 }
 
@@ -130,7 +131,7 @@ export function checkProofTree(
   tree: ProofNode,
   opts: KernelOptions,
   onLeaf?: (count: number) => void,
-): { ok: boolean; failure?: string; path?: string; leaves: number } {
+): { ok: boolean; failure?: L; path?: string; leaves: number } {
   const ev = new LeafEvaluator(m)
   const lb = m.vars.map((v) => v.lb)
   const ub = m.vars.map((v) => v.ub)
@@ -138,41 +139,41 @@ export function checkProofTree(
   const objHasContinuous = ev.c.some((c, p) => c !== 0n && !m.vars[p].isInt)
   let leaves = 0
 
-  const checkLeaf = (node: Exclude<ProofNode, { kind: 'B' }>): string | null => {
+  const checkLeaf = (node: Exclude<ProofNode, { kind: 'B' }>): L | null => {
     leaves++
     if (onLeaf && leaves % 256 === 0) onLeaf(leaves)
     switch (node.kind) {
       case 'E':
         for (let p = 0; p < ev.n; p++) if (lb[p] > ub[p]) return null
-        return 'ورقة E لكن الصندوق ليس فارغًا'
+        return L('ورقة E لكن الصندوق ليس فارغًا', 'E leaf but the box is not empty')
       case 'D':
       case 'DI': {
         if (node.kind === 'DI') {
-          if (sx !== 1n) return 'ورقة DI تتطلب Sx = 1'
+          if (sx !== 1n) return L('ورقة DI تتطلب Sx = 1', 'a DI leaf requires Sx = 1')
           if (opts.strictDI && objHasContinuous)
-            return 'صارم: ورقة DI تفترض أن قيمة الهدف عدد صحيح، لكن الهدف فيه متغيرات مستمرة'
+            return L('صارم: ورقة DI تفترض أن قيمة الهدف عدد صحيح، لكن الهدف فيه متغيرات مستمرة', 'strict: a DI leaf assumes an integer-valued objective, but the objective has continuous variables')
         }
-        if (!(node.sy > 0n)) return 'Sy ≤ 0'
-        if (!dualSignsOk(node.ys, m.rows)) return 'إشارات المضاعفات الثنائية غير صحيحة أو عددها لا يطابق الصفوف'
+        if (!(node.sy > 0n)) return L('Sy ≤ 0', 'Sy ≤ 0')
+        if (!dualSignsOk(node.ys, m.rows)) return L('إشارات المضاعفات الثنائية غير صحيحة أو عددها لا يطابق الصفوف', 'dual multiplier signs are wrong or their count does not match the rows')
         const r = ev.reduced(node)
-        const L = ev.safeLB(node.ys, r, lb, ub)
-        if (node.kind === 'D') return node.sy * target <= L ? null : 'الحد الأدنى الثنائي أقل من الهدف'
-        return node.sy * (target - 1n) < L ? null : 'الحد الأدنى الثنائي (DI) لا يكفي'
+        const lbVal = ev.safeLB(node.ys, r, lb, ub)
+        if (node.kind === 'D') return node.sy * target <= lbVal ? null : L('الحد الأدنى الثنائي أقل من الهدف', 'dual bound is below the target')
+        return node.sy * (target - 1n) < lbVal ? null : L('الحد الأدنى الثنائي (DI) لا يكفي', 'DI dual bound is not strong enough')
       }
       case 'F': {
-        if (!dualSignsOk(node.ys, m.rows)) return 'إشارات شهادة Farkas غير صحيحة'
+        if (!dualSignsOk(node.ys, m.rows)) return L('إشارات شهادة Farkas غير صحيحة', 'Farkas multiplier signs are wrong')
         const r = ev.reduced(node)
-        return ev.safeLB(node.ys, r, lb, ub) > 0n ? null : 'شهادة Farkas لا تثبت عدم الجدوى'
+        return ev.safeLB(node.ys, r, lb, ub) > 0n ? null : L('شهادة Farkas لا تثبت عدم الجدوى', 'Farkas certificate does not prove infeasibility')
       }
     }
   }
 
   type Frame = { node: Extract<ProofNode, { kind: 'B' }>; stage: 0 | 1 | 2; p: number | undefined; saved: bigint; path: string }
   const stack: Frame[] = []
-  const visit = (node: ProofNode, path: string): string | null => {
+  const visit = (node: ProofNode, path: string): L | null => {
     if (node.kind !== 'B') return checkLeaf(node)
-    if (!intIdx.has(node.k)) return `تفريع على متغير غير صحيح (${node.k})`
-    if (node.v % sx !== 0n) return 'قيمة التفريع ليست من مضاعفات Sx'
+    if (!intIdx.has(node.k)) return L(`تفريع على متغير غير صحيح (${node.k})`, `branch on a non-integer variable (${node.k})`)
+    if (node.v % sx !== 0n) return L('قيمة التفريع ليست من مضاعفات Sx', 'branch value is not a multiple of Sx')
     stack.push({ node, stage: 0, p: ev.pos.get(node.k), saved: 0n, path })
     return null
   }
@@ -221,8 +222,8 @@ export function verifyOptimalCert(
   const objStar = evalLin(xVals, m.obj)
   const target = objStar - eps
   const base = { objStar, target, leavesChecked: 0 }
-  if (!(sx > 0n)) return { ...base, ok: false, failure: { check: 'sx', message: 'Sx يجب أن يكون موجبًا' } }
-  if (!(eps >= 0n)) return { ...base, ok: false, failure: { check: 'eps', message: 'eps سالب' } }
+  if (!(sx > 0n)) return { ...base, ok: false, failure: { check: 'sx', message: L('Sx يجب أن يكون موجبًا', 'Sx must be positive') } }
+  if (!(eps >= 0n)) return { ...base, ok: false, failure: { check: 'eps', message: L('eps سالب', 'eps is negative') } }
   const wf = checkWellFormed(m)
   if (wf) return { ...base, ok: false, failure: { check: 'wellFormed', message: wf } }
   const pr = checkPrimal(m, sx, xVals)

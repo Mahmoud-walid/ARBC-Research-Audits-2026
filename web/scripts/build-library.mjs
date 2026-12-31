@@ -14,16 +14,16 @@ const STUDIES = [
   {
     id: 'steel',
     folder: '01_Egypt_Steel_SupplyChain_CairoUniv_2026',
-    title: 'سلسلة إمداد الحديد والصلب',
-    org: 'هندسة جامعة القاهرة · MDPI Logistics 2026',
+    title: { ar: 'سلسلة إمداد الحديد والصلب', en: 'Steel supply chain' },
+    org: { ar: 'هندسة جامعة القاهرة · MDPI Logistics 2026', en: 'Cairo University Engineering · MDPI Logistics 2026' },
     kind: 'MILP',
     dirs: ['mps_and_proofs'],
   },
   {
     id: 'water',
     folder: '02_Egypt_Water_CropMix_AlexUniv_2026',
-    title: 'التركيب المحصولي والمياه',
-    org: 'جامعة الإسكندرية · EKB 2026',
+    title: { ar: 'التركيب المحصولي والمياه', en: 'Crop mix & water' },
+    org: { ar: 'جامعة الإسكندرية · EKB 2026', en: 'Alexandria University · EKB 2026' },
     kind: 'LP / MILP',
     dirs: ['data'],
     proofMap: {
@@ -34,24 +34,24 @@ const STUDIES = [
   {
     id: 'or',
     folder: '03_Egypt_OperatingRoom_EJUST_2026',
-    title: 'غرف العمليات وأسرّة المستشفى',
-    org: 'الجامعة المصرية اليابانية E-JUST · MDPI ASI 2026',
+    title: { ar: 'غرف العمليات وأسرّة المستشفى', en: 'Operating rooms & hospital beds' },
+    org: { ar: 'الجامعة المصرية اليابانية E-JUST · MDPI ASI 2026', en: 'E-JUST · MDPI ASI 2026' },
     kind: 'MILP',
     dirs: ['.'],
   },
   {
     id: 'port',
     folder: '04_Alexandria_Port_AinShams',
-    title: 'ساحات الحاويات بميناء الإسكندرية',
-    org: 'جامعة عين شمس · arXiv:1501.06802',
+    title: { ar: 'ساحات الحاويات بميناء الإسكندرية', en: 'Alexandria port container yards' },
+    org: { ar: 'جامعة عين شمس · arXiv:1501.06802', en: 'Ain Shams University · arXiv:1501.06802' },
     kind: 'MILP',
     dirs: ['.'],
   },
   {
     id: 'climate',
     folder: '05_Climate_Microgrid_Carbon_Newcastle_2025',
-    title: 'الشبكة الصغرى والطاقة النظيفة',
-    org: 'جامعة نيوكاسل · Elsevier Neurocomputing 2025',
+    title: { ar: 'الشبكة الصغرى والطاقة النظيفة', en: 'Microgrid & clean energy' },
+    org: { ar: 'جامعة نيوكاسل · Elsevier Neurocomputing 2025', en: 'Newcastle University · Elsevier Neurocomputing 2025' },
     kind: 'LP / MILP',
     dirs: ['mps_and_proofs/suite1_weekly', 'mps_and_proofs/suite3_discrete14', 'mps_and_proofs/suite4_table6'],
     zip: 'mps_and_proofs/suite2_daily24h_366days_mps_and_proofs.zip',
@@ -59,21 +59,21 @@ const STUDIES = [
   {
     id: 'grid',
     folder: '06_Egypt_Electricity_Grid_WRI',
-    title: 'الشبكة القومية للكهرباء',
-    org: 'بيانات WRI · 62 محطة',
+    title: { ar: 'الشبكة القومية للكهرباء', en: 'Egypt national power grid' },
+    org: { ar: 'بيانات WRI · 62 محطة', en: 'WRI data · 62 power plants' },
     kind: 'MILP',
     dirs: ['data'],
   },
 ]
 
 const GROUP_LABELS = {
-  mps_and_proofs: 'النماذج والشهادات',
-  suite1_weekly: 'أسبوعي 168 ساعة (53)',
-  suite2_daily24h: 'يومي 24 ساعة (366)',
-  suite3_discrete14: 'قرارات منفصلة (14)',
-  suite4_table6: 'أسابيع الذروة — جدول 6 (7)',
-  data: 'البيانات',
-  '.': 'النماذج',
+  mps_and_proofs: { ar: 'النماذج والشهادات', en: 'Models & certificates' },
+  suite1_weekly: { ar: 'أسبوعي 168 ساعة (53)', en: 'Weekly 168 h (53)' },
+  suite2_daily24h: { ar: 'يومي 24 ساعة (366)', en: 'Daily 24 h (366)' },
+  suite3_discrete14: { ar: 'قرارات منفصلة (14)', en: 'Discrete decisions (14)' },
+  suite4_table6: { ar: 'أسابيع الذروة — جدول 6 (7)', en: 'Peak weeks — Table 6 (7)' },
+  data: { ar: 'البيانات', en: 'Data' },
+  '.': { ar: 'النماذج', en: 'Models' },
 }
 
 function mpsStats(text) {
@@ -166,13 +166,14 @@ for (const s of STUDIES) {
   const models = []
   for (const d of s.dirs) {
     const dir = path.join(base, d)
-    const group = GROUP_LABELS[path.basename(d)] ?? GROUP_LABELS[d] ?? d
+    const groupKey = GROUP_LABELS[path.basename(d)] ? path.basename(d) : d
+    const groupLabel = GROUP_LABELS[groupKey] ?? { ar: d, en: d }
     for (const f of fs.readdirSync(dir).sort()) {
       if (!f.endsWith('.mps')) continue
       const stem = f.slice(0, -4)
       const mpsText = fs.readFileSync(path.join(dir, f), 'utf8')
       const rel = (x) => path.join(s.id, d === '.' ? '' : path.basename(d), x)
-      const entry = { id: `${s.id}/${stem}`, name: stem, group, mps: copy(path.join(dir, f), rel(f)), stats: mpsStats(mpsText) }
+      const entry = { id: `${s.id}/${stem}`, name: stem, group: groupKey, groupLabel, mps: copy(path.join(dir, f), rel(f)), stats: mpsStats(mpsText) }
       let proofSrc = null
       let gz = false
       if (s.proofMap?.[f]) proofSrc = path.join(base, s.proofMap[f])
@@ -199,13 +200,13 @@ for (const s of STUDIES) {
   }
   if (s.zip) {
     const files = unzipSync(fs.readFileSync(path.join(base, s.zip)))
-    const group = GROUP_LABELS.suite2_daily24h
+    const groupLabel = GROUP_LABELS.suite2_daily24h
     for (const name of Object.keys(files).sort()) {
       if (!name.endsWith('.mps')) continue
       const stem = path.basename(name, '.mps')
       const dirRel = path.join(s.id, 'suite2_daily24h')
       const text = Buffer.from(files[name]).toString('utf8')
-      const entry = { id: `${s.id}/${stem}`, name: stem, group, mps: write(path.join(dirRel, stem + '.mps'), files[name]), stats: mpsStats(text) }
+      const entry = { id: `${s.id}/${stem}`, name: stem, group: 'suite2_daily24h', groupLabel, mps: write(path.join(dirRel, stem + '.mps'), files[name]), stats: mpsStats(text) }
       const pk = name.replace(/\.mps$/, '.arbcproof')
       if (files[pk]) {
         entry.proof = write(path.join(dirRel, stem + '.arbcproof'), files[pk])

@@ -25,7 +25,8 @@ export interface DeviceInfo {
   storageQuotaMB?: number
   storageUsedMB?: number
   connection?: string
-  battery?: string
+  batteryLevel?: number
+  charging?: boolean
   wasm: boolean
   wasmSimd: boolean
   wasmThreads: boolean
@@ -55,7 +56,7 @@ const validates = (b: Uint8Array) => {
 function browserName(ua: string): string {
   const m =
     ua.match(/(Edg|OPR|Firefox|SamsungBrowser|Chrome|CriOS|FxiOS)\/([\d.]+)/) ?? ua.match(/Version\/([\d.]+).*Safari/)
-  if (!m) return 'غير معروف'
+  if (!m) return '—'
   if (m.length === 2) return `Safari ${m[1]}`
   const names: Record<string, string> = { Edg: 'Edge', OPR: 'Opera', CriOS: 'Chrome iOS', FxiOS: 'Firefox iOS', SamsungBrowser: 'Samsung Internet' }
   return `${names[m[1]] ?? m[1]} ${m[2].split('.').slice(0, 2).join('.')}`
@@ -137,7 +138,7 @@ export async function collectDeviceInfo(): Promise<DeviceInfo> {
       nav.gpu
         .requestAdapter()
         .then((a) => {
-          if (a) info.webgpu = [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(' · ') || 'متاح'
+          if (a) info.webgpu = [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(' · ') || 'WebGPU'
         })
         .catch(() => {}),
     )
@@ -162,7 +163,8 @@ export async function collectDeviceInfo(): Promise<DeviceInfo> {
       nav
         .getBattery()
         .then((b) => {
-          info.battery = `${Math.round(b.level * 100)}%${b.charging ? ' · يشحن' : ''}`
+          info.batteryLevel = Math.round(b.level * 100)
+          info.charging = b.charging
         })
         .catch(() => {}),
     )

@@ -5,6 +5,8 @@ import type { Published } from '../lib/library'
 import { compareToPublished } from '../lib/solve'
 import { href } from '../lib/router'
 import { DataTable, type Column } from './DataTable'
+import { useT } from '../lib/i18n'
+import { statusLabel } from '../lib/labels'
 import { Badge, Button, Card, download, fmtMs, fmtNum, fmtPct, KeyVal, Mono, Segmented, Stat, Toggle } from './ui'
 
 export function statusTone(code: number): 'good' | 'bad' | 'warn' | 'info' {
@@ -14,7 +16,7 @@ export function statusTone(code: number): 'good' | 'bad' | 'warn' | 'info' {
   return 'info'
 }
 
-const VTYPE = ['مستمر', 'صحيح', 'شبه مستمر', 'شبه صحيح', 'صحيح ضمني']
+const VTYPE = { ar: ['مستمر', 'صحيح', 'شبه مستمر', 'شبه صحيح', 'صحيح ضمني'], en: ['continuous', 'integer', 'semi-continuous', 'semi-integer', 'implicit integer'] }
 
 interface ColRow {
   i: number
@@ -37,6 +39,8 @@ interface RowRow {
 }
 
 export function SolveResultView({ result, name, published, modelId, hasProof }: { result: SolveResult; name: string; published?: Published; modelId?: string; hasProof?: boolean }) {
+  const t = useT()
+  const vtype = VTYPE[t.lang]
   const [tab, setTab] = useState<'cols' | 'rows' | 'info' | 'text'>('cols')
   const [nonzero, setNonzero] = useState(true)
   const [intOnly, setIntOnly] = useState(false)
@@ -62,21 +66,21 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
   const rowView = useMemo(() => rows.filter((r) => !binding || Math.abs(r.slack) <= 1e-7), [rows, binding])
 
   const colCols: Column<ColRow>[] = [
-    { key: 'name', label: 'المتغير', value: (r) => r.name, render: (r) => <Mono>{r.name}</Mono> },
-    { key: 'type', label: 'النوع', value: (r) => r.type, render: (r) => (r.type === 1 ? <Badge tone="info">{VTYPE[1]}</Badge> : <span className="text-muted">{VTYPE[r.type] ?? r.type}</span>) },
-    { key: 'value', label: 'القيمة', numeric: true, value: (r) => r.value, render: (r) => fmtNum(r.value, 8) },
-    { key: 'lower', label: 'الحد الأدنى', numeric: true, value: (r) => r.lower, render: (r) => fmtNum(r.lower) },
-    { key: 'upper', label: 'الحد الأعلى', numeric: true, value: (r) => r.upper, render: (r) => fmtNum(r.upper) },
-    { key: 'cost', label: 'معامل الهدف', numeric: true, value: (r) => r.cost, render: (r) => fmtNum(r.cost) },
-    ...(!result.isMip ? [{ key: 'dual', label: 'التكلفة المخفّضة', numeric: true, value: (r: ColRow) => r.dual, render: (r: ColRow) => fmtNum(r.dual) }] : []),
+    { key: 'name', label: t('المتغير', 'Variable'), value: (r) => r.name, render: (r) => <Mono>{r.name}</Mono> },
+    { key: 'type', label: t('النوع', 'Type'), value: (r) => r.type, render: (r) => (r.type === 1 ? <Badge tone="info">{vtype[1]}</Badge> : <span className="text-muted">{vtype[r.type] ?? r.type}</span>) },
+    { key: 'value', label: t('القيمة', 'Value'), numeric: true, value: (r) => r.value, render: (r) => fmtNum(r.value, 8) },
+    { key: 'lower', label: t('الحد الأدنى', 'Lower'), numeric: true, value: (r) => r.lower, render: (r) => fmtNum(r.lower) },
+    { key: 'upper', label: t('الحد الأعلى', 'Upper'), numeric: true, value: (r) => r.upper, render: (r) => fmtNum(r.upper) },
+    { key: 'cost', label: t('معامل الهدف', 'Cost'), numeric: true, value: (r) => r.cost, render: (r) => fmtNum(r.cost) },
+    ...(!result.isMip ? [{ key: 'dual', label: t('التكلفة المخفّضة', 'Reduced cost'), numeric: true, value: (r: ColRow) => r.dual, render: (r: ColRow) => fmtNum(r.dual) }] : []),
   ]
   const rowCols: Column<RowRow>[] = [
-    { key: 'name', label: 'القيد', value: (r) => r.name, render: (r) => <Mono>{r.name}</Mono> },
-    { key: 'value', label: 'النشاط', numeric: true, value: (r) => r.value, render: (r) => fmtNum(r.value, 8) },
-    { key: 'lower', label: 'الأدنى', numeric: true, value: (r) => r.lower, render: (r) => fmtNum(r.lower) },
-    { key: 'upper', label: 'الأعلى', numeric: true, value: (r) => r.upper, render: (r) => fmtNum(r.upper) },
-    { key: 'slack', label: 'الفائض', numeric: true, value: (r) => r.slack, render: (r) => (Math.abs(r.slack) <= 1e-7 ? <Badge tone="warn">مُقيِّد</Badge> : fmtNum(r.slack)) },
-    ...(!result.isMip ? [{ key: 'dual', label: 'السعر الظلي', numeric: true, value: (r: RowRow) => r.dual, render: (r: RowRow) => fmtNum(r.dual) }] : []),
+    { key: 'name', label: t('القيد', 'Constraint'), value: (r) => r.name, render: (r) => <Mono>{r.name}</Mono> },
+    { key: 'value', label: t('النشاط', 'Activity'), numeric: true, value: (r) => r.value, render: (r) => fmtNum(r.value, 8) },
+    { key: 'lower', label: t('الأدنى', 'Lower'), numeric: true, value: (r) => r.lower, render: (r) => fmtNum(r.lower) },
+    { key: 'upper', label: t('الأعلى', 'Upper'), numeric: true, value: (r) => r.upper, render: (r) => fmtNum(r.upper) },
+    { key: 'slack', label: t('الفائض', 'Slack'), numeric: true, value: (r) => r.slack, render: (r) => (Math.abs(r.slack) <= 1e-7 ? <Badge tone="warn">{t('مُقيِّد', 'binding')}</Badge> : fmtNum(r.slack)) },
+    ...(!result.isMip ? [{ key: 'dual', label: t('السعر الظلي', 'Dual value'), numeric: true, value: (r: RowRow) => r.dual, render: (r: RowRow) => fmtNum(r.dual) }] : []),
   ]
 
   const exportJson = () => {
@@ -95,36 +99,36 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="الحالة" value={result.status} tone={statusTone(result.statusCode)} />
-        <Stat label={`قيمة الهدف (${result.sense === 'max' ? 'تعظيم' : 'تقليل'})`} value={fmtNum(result.objective, 8)} tone="accent" />
+        <Stat label={t('الحالة', 'Status')} value={statusLabel(result.statusCode, result.status, t.lang)} tone={statusTone(result.statusCode)} />
+        <Stat label={`${t('قيمة الهدف', 'Objective')} (${result.sense === 'max' ? t('تعظيم', 'max') : t('تقليل', 'min')})`} value={fmtNum(result.objective, 8)} tone="accent" />
         {result.isMip ? (
-          <Stat label="أفضل حد مُثبَت" value={fmtNum(result.info.mip_dual_bound as number, 8)} hint={`الفجوة ${fmtPct(gap, 6)}`} />
+          <Stat label={t('أفضل حد مُثبَت', 'Best proven bound')} value={fmtNum(result.info.mip_dual_bound as number, 8)} hint={`${t('الفجوة', 'gap')} ${fmtPct(gap, 6)}`} />
         ) : (
-          <Stat label="تكرارات Simplex / IPM" value={`${fmtNum(result.info.simplex_iteration_count as number, 0)} / ${fmtNum(result.info.ipm_iteration_count as number, 0)}`} />
+          <Stat label={t('تكرارات Simplex / IPM', 'Simplex / IPM iterations')} value={`${fmtNum(result.info.simplex_iteration_count as number, 0)} / ${fmtNum(result.info.ipm_iteration_count as number, 0)}`} />
         )}
-        <Stat label="زمن الحل" value={fmtMs(result.runtimeMs)} hint={`الكلي ${fmtMs(result.wallMs)}`} />
-        <Stat label="الحجم" value={`${result.dims.cols}×${result.dims.rows}`} hint={`${fmtNum(result.dims.nnz, 0)} معامل · ${result.dims.ints} صحيح`} />
-        {result.isMip ? <Stat label="عقد B&B" value={fmtNum(result.info.mip_node_count as number, 0)} hint={`أقصى خرق صحيحية ${fmtNum(result.info.max_integrality_violation as number)}`} /> : <Stat label="أقصى خرق أولي" value={fmtNum(result.info.max_primal_infeasibility as number)} />}
+        <Stat label={t('زمن الحل', 'Solve time')} value={fmtMs(result.runtimeMs)} hint={`${t('الكلي', 'wall')} ${fmtMs(result.wallMs)}`} />
+        <Stat label={t('الحجم', 'Size')} value={`${result.dims.cols}×${result.dims.rows}`} hint={`${fmtNum(result.dims.nnz, 0)} ${t('معامل', 'nonzeros')} · ${result.dims.ints} ${t('صحيح', 'integer')}`} />
+        {result.isMip ? <Stat label={t('عقد B&B', 'B&B nodes')} value={fmtNum(result.info.mip_node_count as number, 0)} hint={`${t('أقصى خرق صحيحية', 'max integrality violation')} ${fmtNum(result.info.max_integrality_violation as number)}`} /> : <Stat label={t('أقصى خرق أولي', 'Max primal infeasibility')} value={fmtNum(result.info.max_primal_infeasibility as number)} />}
       </div>
 
       {published?.objective !== undefined && (
         <div className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border px-4 py-3 text-sm ${cmp?.match ? 'border-good/30 bg-good-soft' : 'border-warn/30 bg-warn-soft'}`}>
-          <span className="font-semibold">مقارنة بنتيجة ARBC المنشورة</span>
+          <span className="font-semibold">{t('مقارنة بنتيجة ARBC المنشورة', 'Compared with the published ARBC result')}</span>
           <span>
             ARBC: <Mono>{fmtNum(published.objective, 8)}</Mono>
           </span>
           <span>
-            HiGHS (هنا): <Mono>{fmtNum(result.objective, 8)}</Mono>
+            HiGHS ({t('هنا', 'here')}): <Mono>{fmtNum(result.objective, 8)}</Mono>
           </span>
           {cmp && (
             <span>
-              الفرق: <Mono>{fmtNum(cmp.diff, 6)}</Mono> (<Mono>{fmtPct(cmp.rel, 8)}</Mono>)
+              {t('الفرق', 'Difference')}: <Mono>{fmtNum(cmp.diff, 6)}</Mono> (<Mono>{fmtPct(cmp.rel, 8)}</Mono>)
             </span>
           )}
-          {cmp && <Badge tone={cmp.match ? 'good' : 'warn'}>{cmp.match ? 'مطابق (≤ 10⁻⁶)' : 'غير مطابق — راجع حالة الحل والفجوة'}</Badge>}
+          {cmp && <Badge tone={cmp.match ? 'good' : 'warn'}>{cmp.match ? t('مطابق (≤ 10⁻⁶)', 'Match (≤ 10⁻⁶)') : t('غير مطابق — راجع حالة الحل والفجوة', 'Mismatch — check the status and gap')}</Badge>}
           {hasProof && modelId && (
             <a href={href('verify', { model: modelId })} className="ms-auto inline-flex items-center gap-1 text-accent hover:underline">
-              <ShieldCheck className="size-4" /> تدقيق شهادة ARBC لهذا النموذج
+              <ShieldCheck className="size-4" /> {t('تدقيق شهادة ARBC لهذا النموذج', "Verify ARBC's certificate for this model")}
             </a>
           )}
         </div>
@@ -132,7 +136,7 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
 
       <Card
         pad
-        title="تفاصيل الحل"
+        title={t('تفاصيل الحل', 'Solution details')}
         actions={
           <>
             <Segmented
@@ -140,10 +144,10 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'cols', label: `المتغيرات (${cols.length})` },
-                { value: 'rows', label: `القيود (${rows.length})` },
-                { value: 'info', label: 'معلومات الحل' },
-                { value: 'text', label: 'ملف الحل' },
+                { value: 'cols', label: `${t('المتغيرات', 'Variables')} (${cols.length})` },
+                { value: 'rows', label: `${t('القيود', 'Constraints')} (${rows.length})` },
+                { value: 'info', label: t('معلومات الحل', 'Solver info') },
+                { value: 'text', label: t('ملف الحل', 'Solution file') },
               ]}
             />
             <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={exportJson}>
@@ -160,13 +164,13 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
             csvName={`${name}.variables.csv`}
             filters={
               <>
-                <Toggle checked={nonzero} onChange={setNonzero} label="غير الصفرية فقط" />
-                {result.isMip && <Toggle checked={intOnly} onChange={setIntOnly} label="الصحيحة فقط" />}
+                <Toggle checked={nonzero} onChange={setNonzero} label={t('غير الصفرية فقط', 'Nonzero only')} />
+                {result.isMip && <Toggle checked={intOnly} onChange={setIntOnly} label={t('الصحيحة فقط', 'Integers only')} />}
               </>
             }
           />
         )}
-        {tab === 'rows' && <DataTable rows={rowView} columns={rowCols} searchKey={(r) => r.name} csvName={`${name}.constraints.csv`} filters={<Toggle checked={binding} onChange={setBinding} label="القيود المُقيِّدة فقط" />} />}
+        {tab === 'rows' && <DataTable rows={rowView} columns={rowCols} searchKey={(r) => r.name} csvName={`${name}.constraints.csv`} filters={<Toggle checked={binding} onChange={setBinding} label={t('القيود المُقيِّدة فقط', 'Binding only')} />} />}
         {tab === 'info' && (
           <KeyVal
             rows={Object.entries(result.info).map(([k, v]) => [
@@ -179,14 +183,14 @@ export function SolveResultView({ result, name, published, modelId, hasProof }: 
           (result.solutionText ? (
             <div className="space-y-2">
               <Button size="sm" icon={<Download className="size-4" />} onClick={() => download(`${name}.sol`, result.solutionText!)}>
-                تنزيل ملف الحل (HiGHS)
+                {t('تنزيل ملف الحل (HiGHS)', 'Download solution file (HiGHS)')}
               </Button>
               <pre dir="ltr" className="max-h-96 overflow-auto rounded-lg border border-line bg-surface-2/50 p-3 font-mono text-[12px]" style={{ textAlign: 'left' }}>
                 {result.solutionText.slice(0, 200_000)}
               </pre>
             </div>
           ) : (
-            <p className="text-sm text-muted">غير متاح لهذا الحل.</p>
+            <p className="text-sm text-muted">{t('غير متاح لهذا الحل.', 'Not available for this solve.')}</p>
           ))}
       </Card>
     </div>

@@ -78,6 +78,10 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
+html[lang='en'] {
+  line-height: 1.6;
+}
+
 body {
   min-height: 100dvh;
 }

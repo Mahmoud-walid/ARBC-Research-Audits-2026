@@ -34,7 +34,7 @@ for (const [name, mps, proof] of pairs) {
     const r = verify(mps, proof, mode)
     const key = `${mode}:${r.verdict}`
     tally[key] = (tally[key] ?? 0) + 1
-    if (!r.accepted) { bad++; console.log('REJECT', mode, name, r.cliLine, r.rejectReason) }
+    if (!r.accepted) { bad++; console.log('REJECT', mode, name, r.cliLine, r.rejectReason?.en) }
   }
 }
 const lab = path.resolve(import.meta.dirname, '../public/attack-lab')
@@ -42,7 +42,7 @@ for (const f of fs.readdirSync(lab).filter((f) => f.endsWith('.mps')).sort()) {
   const proof = fs.readFileSync(path.join(lab, f.replace('.mps', '.arbcproof')), 'utf8')
   const mps = fs.readFileSync(path.join(lab, f), 'utf8')
   const c = verify(mps, proof, 'classic'), s = verify(mps, proof, 'strict')
-  console.log(`attack ${f}: classic=${c.verdict} strict=${s.verdict} (${s.rejectReason})`)
+  console.log(`attack ${f}: classic=${c.verdict} strict=${s.verdict} (${s.rejectReason?.en})`)
   if (!c.accepted || s.accepted) bad++
 }
 console.log(tally, 'pairs', pairs.length, 'problems', bad, 'ms', Date.now() - t0)

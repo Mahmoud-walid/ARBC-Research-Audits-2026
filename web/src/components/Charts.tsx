@@ -1,6 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, BarChart, ComposedChart } from 'recharts'
 import type { ProgressPoint } from '../workers/protocol'
 import { fmtNum } from './ui'
+import { useT } from '../lib/i18n'
 
 const AXIS = { stroke: 'var(--faint)', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }
 const tooltipStyle = {
@@ -11,9 +12,10 @@ export const LANE_COLORS = ['#2dd4bf', '#818cf8', '#fbbf24', '#fb7185', '#34d399
 
 /** Primal (incumbent) and dual (proven bound) objective bounds over time for one or more runs. */
 export function BoundChart({ lanes, published, height = 280 }: { lanes: { label: string; points: ProgressPoint[] }[]; published?: number; height?: number }) {
+  const t = useT()
   const series = lanes.map((l, i) => ({ ...l, color: LANE_COLORS[i % LANE_COLORS.length] }))
   const hasData = series.some((s) => s.points.some((p) => p.primal !== undefined || p.dual !== undefined))
-  if (!hasData) return <div className="grid h-40 place-items-center text-sm text-muted">لا توجد بيانات حدود (النموذج LP أو انتهى الحل فورًا)</div>
+  if (!hasData) return <div className="grid h-40 place-items-center text-sm text-muted">{t('لا توجد بيانات حدود (النموذج LP أو انتهى الحل فورًا)', 'No bound data (an LP, or the solve finished immediately)')}</div>
   return (
     <div dir="ltr" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">

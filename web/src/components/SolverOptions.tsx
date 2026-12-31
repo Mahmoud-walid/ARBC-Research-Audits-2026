@@ -3,6 +3,7 @@ import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react'
 import { KEY_OPTIONS } from '../lib/solve'
 import type { OptionDescriptor, OptionValue, SolverOut } from '../workers/protocol'
 import { Badge, Button, cx, Field, inputCls } from './ui'
+import { useT } from '../lib/i18n'
 
 export type OptionDraft = Record<string, OptionValue | ''>
 
@@ -31,6 +32,7 @@ function parseValue(type: string, raw: string): OptionValue | '' {
 }
 
 export function SolverOptions({ value, onChange }: { value: OptionDraft; onChange: (v: OptionDraft) => void }) {
+  const t = useT()
   const [all, setAll] = useState<OptionDescriptor[] | null>(null)
   const [showAll, setShowAll] = useState(false)
   const [q, setQ] = useState('')
@@ -49,19 +51,19 @@ export function SolverOptions({ value, onChange }: { value: OptionDraft; onChang
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {KEY_OPTIONS.map((o) => (
-          <Field key={o.name} label={<span className="flex items-center gap-1.5">{o.label} <bdi className="font-mono text-[11px] text-faint">{o.name}</bdi></span>} hint={o.hint}>
+          <Field key={o.name} label={<span className="flex items-center gap-1.5">{t.pick(o.label)} <bdi className="font-mono text-[11px] text-faint">{o.name}</bdi></span>} hint={t.pick(o.hint) || undefined}>
             {o.kind === 'select' ? (
               <select className={inputCls} value={String(value[o.name] ?? '')} onChange={(e) => set(o.name, e.target.value === '' ? '' : typeof o.choices![0].value === 'number' ? Number(e.target.value) : e.target.value)}>
-                <option value="">افتراضي</option>
+                <option value="">{t('افتراضي', 'Default')}</option>
                 {o.choices!.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c.value} value={c.value}>{t.pick(c.label)}</option>
                 ))}
               </select>
             ) : o.kind === 'bool' ? (
               <select className={inputCls} value={String(value[o.name] ?? '')} onChange={(e) => set(o.name, e.target.value === '' ? '' : e.target.value === 'true')}>
-                <option value="">افتراضي</option>
-                <option value="true">نعم</option>
-                <option value="false">لا</option>
+                <option value="">{t('افتراضي', 'Default')}</option>
+                <option value="true">{t('نعم', 'Yes')}</option>
+                <option value="false">{t('لا', 'No')}</option>
               </select>
             ) : (
               <input
@@ -71,7 +73,7 @@ export function SolverOptions({ value, onChange }: { value: OptionDraft; onChang
                 min={o.min}
                 step={o.step}
                 value={value[o.name] === undefined ? '' : String(value[o.name])}
-                placeholder="افتراضي"
+                placeholder={t('افتراضي', 'Default')}
                 onChange={(e) => set(o.name, e.target.value === '' ? '' : Number(e.target.value))}
               />
             )}
@@ -80,13 +82,13 @@ export function SolverOptions({ value, onChange }: { value: OptionDraft; onChang
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <Button size="sm" variant="ghost" icon={<SlidersHorizontal className="size-4" />} onClick={() => setShowAll((s) => !s)}>
-          {showAll ? 'إخفاء' : 'كل خيارات HiGHS'} {all && <span className="num font-mono">({all.length})</span>}
+          {showAll ? t('إخفاء', 'Hide') : t('كل خيارات HiGHS', 'All HiGHS options')} {all && <span className="num font-mono">({all.length})</span>}
         </Button>
         {changed > 0 && (
           <>
-            <Badge tone="accent">{changed} خيار مُعدّل</Badge>
+            <Badge tone="accent">{changed} {t('خيار مُعدّل', 'changed')}</Badge>
             <Button size="sm" variant="ghost" icon={<RotateCcw className="size-4" />} onClick={() => onChange({})}>
-              استعادة الافتراضي
+              {t('استعادة الافتراضي', 'Reset to defaults')}
             </Button>
           </>
         )}
@@ -97,15 +99,15 @@ export function SolverOptions({ value, onChange }: { value: OptionDraft; onChang
             <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-faint" />
             <input className={cx(inputCls, 'ps-9')} dir="ltr" placeholder="mip_, simplex_, ipm_ …" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          {!all && <p className="text-sm text-muted">جارٍ قراءة الخيارات من HiGHS…</p>}
+          {!all && <p className="text-sm text-muted">{t('جارٍ قراءة الخيارات من HiGHS…', 'Reading options from HiGHS…')}</p>}
           <div className="max-h-96 overflow-y-auto rounded-lg border border-line">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-surface-2 text-xs text-muted">
                 <tr>
-                  <th className="px-3 py-2 text-start font-medium">الخيار</th>
-                  <th className="px-3 py-2 text-start font-medium">النوع</th>
-                  <th className="px-3 py-2 text-start font-medium">الافتراضي / المدى</th>
-                  <th className="px-3 py-2 text-start font-medium">القيمة</th>
+                  <th className="px-3 py-2 text-start font-medium">{t('الخيار', 'Option')}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t('النوع', 'Type')}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t('الافتراضي / المدى', 'Default / range')}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t('القيمة', 'Value')}</th>
                 </tr>
               </thead>
               <tbody>

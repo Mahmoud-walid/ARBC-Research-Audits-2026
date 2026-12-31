@@ -12,27 +12,11 @@ const post = (m: SolverOut, transfer: Transferable[] = []) => self.postMessage(m
 const highsPromise = loadHighs({ locateFile: () => wasmUrl })
 highsPromise.then((h) => post({ type: 'ready', version: h.version.string }))
 
-const STATUS_AR: Record<number, string> = {
-  0: 'لم يُحدَّد',
-  1: 'خطأ في التحميل',
-  2: 'خطأ في النموذج',
-  3: 'خطأ في Presolve',
-  4: 'خطأ في الحل',
-  5: 'خطأ في Postsolve',
-  6: 'نموذج فارغ',
-  7: 'Optimal',
-  8: 'Infeasible',
-  9: 'Unbounded or infeasible',
-  10: 'Unbounded',
-  11: 'Objective bound',
-  12: 'Objective target',
-  13: 'Time limit',
-  14: 'Iteration limit',
-  15: 'Unknown',
-  16: 'Solution limit',
-  17: 'Interrupted',
-  18: 'Memory limit',
-  19: 'HiGHS interrupt',
+const STATUS: Record<number, string> = {
+  0: 'Not set', 1: 'Load error', 2: 'Model error', 3: 'Presolve error', 4: 'Solve error', 5: 'Postsolve error',
+  6: 'Empty', 7: 'Optimal', 8: 'Infeasible', 9: 'Unbounded or infeasible', 10: 'Unbounded', 11: 'Objective bound',
+  12: 'Objective target', 13: 'Time limit', 14: 'Iteration limit', 15: 'Unknown', 16: 'Solution limit',
+  17: 'Interrupted', 18: 'Memory limit', 19: 'HiGHS interrupt',
 }
 
 const INFO_KEYS = [
@@ -152,7 +136,7 @@ async function solve(req: SolveRequest) {
     if (isMip && (!last || last.t < secs() - 0.05))
       progress.push({ t: secs(), phase: 'mip', primal: objective ?? undefined, dual: info.mip_dual_bound as number, gap: info.mip_gap as number, nodes: info.mip_node_count as number })
     const result: SolveResult = {
-      status: STATUS_AR[code] ?? String(code),
+      status: STATUS[code] ?? String(code),
       statusCode: code,
       objective,
       runtimeMs: model.getRunTime() * 1000,

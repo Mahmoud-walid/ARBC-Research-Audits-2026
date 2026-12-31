@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n'
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Check, Copy, Loader2 } from 'lucide-react'
 
@@ -152,7 +153,8 @@ export function ProgressBar({ value, tone = 'accent', indeterminate }: { value?:
   )
 }
 
-export function CopyButton({ text, label = 'نسخ' }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const t = useT()
   const [ok, setOk] = useState(false)
   return (
     <Button
@@ -166,7 +168,7 @@ export function CopyButton({ text, label = 'نسخ' }: { text: string; label?: s
         })
       }}
     >
-      {label}
+      {label ?? t('نسخ', 'Copy')}
     </Button>
   )
 }
