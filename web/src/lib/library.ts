@@ -1,3 +1,5 @@
+import type { L } from './i18n'
+
 // The research model library (built by scripts/build-library.mjs) and file loading.
 
 export interface ModelStats {
@@ -24,6 +26,7 @@ export interface LibraryModel {
   id: string
   name: string
   group: string
+  groupLabel: L
   mps: string
   stats: ModelStats
   proof?: string
@@ -38,8 +41,8 @@ export interface LibraryModel {
 export interface Study {
   id: string
   folder: string
-  title: string
-  org: string
+  title: L
+  org: L
   kind: string
   models: LibraryModel[]
 }

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 export const HW_CORES = Math.max(1, typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 1 : 1)
 
 export interface Settings {
+  lang: 'ar' | 'en'
   cores: number
   theme: 'dark' | 'light'
   verifyMode: 'classic' | 'strict'
@@ -36,6 +37,7 @@ function load<T>(key: string, fallback: T): T {
 }
 
 const defaults: Settings = {
+  lang: 'ar',
   cores: Math.max(1, HW_CORES > 2 ? HW_CORES - 1 : HW_CORES),
   theme: 'dark',
   verifyMode: 'strict',
@@ -43,6 +45,19 @@ const defaults: Settings = {
 }
 
 let settings: Settings = load(SETTINGS_KEY, defaults)
+// A shared link can force the language: https://…/?lang=en
+const urlLang = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null
+if (urlLang === 'ar' || urlLang === 'en') {
+  settings = { ...settings, lang: urlLang }
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    const u = new URL(location.href)
+    u.searchParams.delete('lang')
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash)
+  } catch {
+    /* storage unavailable */
+  }
+}
 let history: HistoryEntry[] = (() => {
   try {
     return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as HistoryEntry[]

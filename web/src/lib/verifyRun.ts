@@ -18,7 +18,7 @@ export function runVerify(mps: string, proof: string, mode: VerifyMode, onLeaves
 }
 
 export async function loadPair(m: LibraryModel): Promise<{ mps: string; proof: string }> {
-  if (!m.proof) throw new Error('لا توجد شهادة لهذا النموذج')
+  if (!m.proof) throw new Error('no certificate for this model · لا توجد شهادة لهذا النموذج')
   const [mps, proof] = await Promise.all([fetchText(m.mps), fetchText(m.proof, !!m.proofGz)])
   return { mps, proof }
 }

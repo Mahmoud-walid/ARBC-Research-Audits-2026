@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Activity, Bug, Cpu, FlaskConical, GitBranch, History, Home as HomeIcon, Layers, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react'
+import { Activity, Bug, Cpu, FlaskConical, GitBranch, History, Home as HomeIcon, Languages, Layers, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react'
 import { CoreSelector } from './components/CoreSelector'
 import { cx } from './components/ui'
 import { href, useRoute, type Route } from './lib/router'
 import { setSettings, useSettings } from './lib/store'
 import { usePoolSizing } from './lib/pools'
 import { REPO_URL } from './lib/library'
+import { dirOf, L, useT } from './lib/i18n'
 import Home from './pages/Home'
 
 const Studio = lazy(() => import('./pages/Studio'))
@@ -15,30 +16,36 @@ const AttackLab = lazy(() => import('./pages/AttackLab'))
 const Device = lazy(() => import('./pages/Device'))
 const HistoryPage = lazy(() => import('./pages/History'))
 
-const NAV: { route: Route; label: string; icon: typeof HomeIcon }[] = [
-  { route: 'home', label: 'الرئيسية', icon: HomeIcon },
-  { route: 'studio', label: 'استوديو الحل', icon: FlaskConical },
-  { route: 'batch', label: 'الحل الجماعي', icon: Layers },
-  { route: 'verify', label: 'المدقّق', icon: ShieldCheck },
-  { route: 'lab', label: 'مختبر الثغرات', icon: Bug },
-  { route: 'device', label: 'الجهاز والأداء', icon: Cpu },
-  { route: 'history', label: 'السجل', icon: History },
+const NAV: { route: Route; label: L; icon: typeof HomeIcon }[] = [
+  { route: 'home', label: L('الرئيسية', 'Home'), icon: HomeIcon },
+  { route: 'studio', label: L('استوديو الحل', 'Solver studio'), icon: FlaskConical },
+  { route: 'batch', label: L('الحل الجماعي', 'Batch solve'), icon: Layers },
+  { route: 'verify', label: L('المدقّق', 'Verifier'), icon: ShieldCheck },
+  { route: 'lab', label: L('مختبر الثغرات', 'Attack lab'), icon: Bug },
+  { route: 'device', label: L('الجهاز والأداء', 'Device & performance'), icon: Cpu },
+  { route: 'history', label: L('السجل', 'History'), icon: History },
 ]
 
 export default function App() {
   const { route } = useRoute()
   const s = useSettings()
+  const t = useT()
   const [menu, setMenu] = useState(false)
   usePoolSizing()
   useEffect(() => {
-    document.documentElement.dataset.theme = s.theme
-  }, [s.theme])
+    const el = document.documentElement
+    el.dataset.theme = s.theme
+    el.lang = s.lang
+    el.dir = dirOf(s.lang)
+  }, [s.theme, s.lang])
   useEffect(() => setMenu(false), [route])
-  const title = NAV.find((n) => n.route === route)?.label
+  const title = t.pick(NAV.find((n) => n.route === route)?.label)
   useEffect(() => {
-    document.title = route === 'home' ? 'ARBC Lab — مختبر المحلّل والمدقّق' : `${title} · ARBC Lab`
-  }, [route, title])
+    document.title = route === 'home' ? t('ARBC Lab — مختبر المحلّل والمدقّق', 'ARBC Lab — solver & verifier lab') : `${title} · ARBC Lab`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, title, s.lang])
 
+  const iconBtn = 'grid size-9 place-items-center rounded-lg border border-line bg-surface-2/60 hover:bg-surface-2'
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
@@ -51,7 +58,7 @@ export default function App() {
               ARBC <span className="text-accent">Lab</span>
             </span>
           </a>
-          <nav className="hidden flex-1 items-center gap-0.5 lg:flex">
+          <nav className="hidden flex-1 items-center gap-0.5 xl:flex">
             {NAV.map((n) => (
               <a
                 key={n.route}
@@ -63,41 +70,46 @@ export default function App() {
                 )}
               >
                 <n.icon className="size-4" />
-                {n.label}
+                {t.pick(n.label)}
               </a>
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-2">
             <CoreSelector />
             <button
-              onClick={() => setSettings({ theme: s.theme === 'dark' ? 'light' : 'dark' })}
-              className="grid size-9 place-items-center rounded-lg border border-line bg-surface-2/60 hover:bg-surface-2"
-              aria-label="تبديل السمة"
-              title="تبديل السمة"
+              onClick={() => setSettings({ lang: s.lang === 'ar' ? 'en' : 'ar' })}
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 px-2.5 text-sm hover:bg-surface-2"
+              aria-label={t('English', 'العربية')}
+              title={t('Switch to English', 'التبديل إلى العربية')}
+              lang={s.lang === 'ar' ? 'en' : 'ar'}
             >
+              <Languages className="size-4" />
+              {s.lang === 'ar' ? 'EN' : 'ع'}
+            </button>
+            <button onClick={() => setSettings({ theme: s.theme === 'dark' ? 'light' : 'dark' })} className={iconBtn} aria-label={t('تبديل السمة', 'Toggle theme')} title={t('تبديل السمة', 'Toggle theme')}>
               {s.theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="hidden size-9 place-items-center rounded-lg border border-line bg-surface-2/60 hover:bg-surface-2 sm:grid" aria-label="المستودع على GitHub">
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className={cx(iconBtn, 'hidden sm:grid')} aria-label={t('المستودع على GitHub', 'Repository on GitHub')}>
               <GitBranch className="size-4" />
             </a>
-            <button className="grid size-9 place-items-center rounded-lg border border-line lg:hidden" onClick={() => setMenu((m) => !m)} aria-label="القائمة" aria-expanded={menu}>
+            <button className="grid size-9 place-items-center rounded-lg border border-line xl:hidden" onClick={() => setMenu((m) => !m)} aria-label={t('القائمة', 'Menu')} aria-expanded={menu}>
               {menu ? <X className="size-4" /> : <Menu className="size-4" />}
             </button>
           </div>
         </div>
         {menu && (
-          <nav className="grid grid-cols-2 gap-1 border-t border-line p-3 lg:hidden">
+          <nav className="grid grid-cols-2 gap-1 border-t border-line p-3 xl:hidden">
             {NAV.map((n) => (
               <a key={n.route} href={href(n.route)} className={cx('flex items-center gap-2 rounded-lg px-3 py-2 text-sm', route === n.route ? 'bg-surface-2' : 'text-muted')}>
                 <n.icon className="size-4" />
-                {n.label}
+                {t.pick(n.label)}
               </a>
             ))}
           </nav>
         )}
       </header>
       <main className="mx-auto max-w-[1400px] px-4 py-6">
-        <Suspense fallback={<div className="py-24 text-center text-muted">جارٍ التحميل…</div>}>
+        <Suspense fallback={<div className="py-24 text-center text-muted">{t('جارٍ التحميل…', 'Loading…')}</div>}>
           {route === 'home' && <Home />}
           {route === 'studio' && <Studio />}
           {route === 'batch' && <Batch />}
@@ -108,7 +120,10 @@ export default function App() {
         </Suspense>
       </main>
       <footer className="border-t border-line py-6 text-center text-xs text-faint">
-        كل الحسابات تجري داخل متصفحك (WebAssembly + Web Workers) — لا خادم ولا رفع بيانات · المحلّل: HiGHS (MIT) · المدقّق: نسخة TypeScript مطابقة لمدقّق Lean
+        {t(
+          'كل الحسابات تجري داخل متصفحك (WebAssembly + Web Workers) — لا خادم ولا رفع بيانات · المحلّل: HiGHS (MIT) · المدقّق: نسخة TypeScript مطابقة لمدقّق Lean',
+          'Everything runs in your browser (WebAssembly + Web Workers) — no server, no uploads · Solver: HiGHS (MIT) · Verifier: TypeScript port matching the Lean verifier',
+        )}
       </footer>
     </div>
   )

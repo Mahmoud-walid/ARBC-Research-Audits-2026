@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react'
 import { Button, cx, download, inputCls } from './ui'
+import { useT } from '../lib/i18n'
 
 export interface Column<R> {
   key: string
@@ -19,6 +20,7 @@ export function DataTable<R>({ rows, columns, searchKey, filters, csvName, pageS
   csvName?: string
   pageSize?: number
 }) {
+  const t = useT()
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [page, setPage] = useState(0)
@@ -56,7 +58,7 @@ export function DataTable<R>({ rows, columns, searchKey, filters, csvName, pageS
             <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-faint" />
             <input
               className={cx(inputCls, 'ps-9')}
-              placeholder="بحث بالاسم…"
+              placeholder={t('بحث بالاسم…', 'Search by name…')}
               value={q}
               dir="ltr"
               onChange={(e) => {
@@ -94,8 +96,8 @@ export function DataTable<R>({ rows, columns, searchKey, filters, csvName, pageS
             {view.map((r, i) => (
               <tr key={i} className="border-t border-line hover:bg-surface-2/40">
                 {columns.map((c) => (
-                  <td key={c.key} className={cx('px-3 py-1.5 whitespace-nowrap', c.numeric && 'num text-start font-mono text-[13px]')} dir={c.numeric ? 'ltr' : undefined}>
-                    {c.render ? c.render(r) : c.value(r)}
+                  <td key={c.key} className={cx('px-3 py-1.5 whitespace-nowrap', c.numeric && 'num text-end font-mono text-[13px]')}>
+                    {c.numeric ? <span dir="ltr">{c.render ? c.render(r) : c.value(r)}</span> : c.render ? c.render(r) : c.value(r)}
                   </td>
                 ))}
               </tr>
@@ -103,7 +105,7 @@ export function DataTable<R>({ rows, columns, searchKey, filters, csvName, pageS
             {view.length === 0 && (
               <tr>
                 <td colSpan={columns.length} className="px-3 py-6 text-center text-muted">
-                  لا توجد صفوف
+                  {t('لا توجد صفوف', 'No rows')}
                 </td>
               </tr>
             )}
@@ -112,18 +114,19 @@ export function DataTable<R>({ rows, columns, searchKey, filters, csvName, pageS
       </div>
       <div className="flex items-center justify-between text-xs text-muted">
         <span className="num">
-          {filtered.length.toLocaleString('en-US')} صف{filtered.length !== rows.length && ` من ${rows.length.toLocaleString('en-US')}`}
+          {filtered.length.toLocaleString('en-US')} {t('صف', 'rows')}
+          {filtered.length !== rows.length && ` ${t('من', 'of')} ${rows.length.toLocaleString('en-US')}`}
         </span>
         {pages > 1 && (
           <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" disabled={p === 0} onClick={() => setPage(p - 1)} aria-label="السابق">
-              <ChevronRight className="size-4" />
+            <Button size="sm" variant="ghost" disabled={p === 0} onClick={() => setPage(p - 1)} aria-label={t('السابق', 'Previous')}>
+              <ChevronLeft className="size-4 rtl:-scale-x-100" />
             </Button>
             <span className="num font-mono" dir="ltr">
               {p + 1} / {pages}
             </span>
-            <Button size="sm" variant="ghost" disabled={p >= pages - 1} onClick={() => setPage(p + 1)} aria-label="التالي">
-              <ChevronLeft className="size-4" />
+            <Button size="sm" variant="ghost" disabled={p >= pages - 1} onClick={() => setPage(p + 1)} aria-label={t('التالي', 'Next')}>
+              <ChevronRight className="size-4 rtl:-scale-x-100" />
             </Button>
           </div>
         )}

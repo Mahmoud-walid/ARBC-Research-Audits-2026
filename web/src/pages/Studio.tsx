@@ -11,6 +11,8 @@ import { CancelledError, canStopGracefully } from '../lib/pool'
 import { addHistory, useSettings } from '../lib/store'
 import { useRoute } from '../lib/router'
 import type { ProgressPoint, SolveResult } from '../workers/protocol'
+import { L, useT } from '../lib/i18n'
+import { statusLabel } from '../lib/labels'
 
 interface Lane {
   strategy: Strategy
@@ -25,6 +27,7 @@ interface Lane {
 }
 
 export default function Studio() {
+  const t = useT()
   const { params } = useRoute()
   const { cores } = useSettings()
   const [picked, setPicked] = useState<PickedModel | null>(null)
@@ -63,7 +66,7 @@ export default function Studio() {
       return
     }
     const base = cleanOptions(opts)
-    const strategies = mode === 'single' ? [{ label: 'تشغيل واحد', description: 'الإعدادات المختارة', options: {} }] : portfolioStrategies(raceSize, isMip)
+    const strategies = mode === 'single' ? [{ label: L('تشغيل واحد', 'Single run'), description: 'selected options', options: {} }] : portfolioStrategies(raceSize, isMip)
     const ls: Lane[] = strategies.map((s) => ({ strategy: s, state: 'queued', points: [], logs: [] }))
     lanesRef.current = ls
     setLanes(ls)
@@ -119,9 +122,9 @@ export default function Studio() {
         objective: best.result.objective,
         wallMs: wall,
         cores: mode === 'race' ? ls.length : 1,
-        details: { winner: mode === 'race' ? best.strategy.label : undefined, gap: best.result.info.mip_gap as number, nodes: best.result.info.mip_node_count as number },
+        details: { winner: mode === 'race' ? best.strategy.label.en : undefined, gap: best.result.info.mip_gap as number, nodes: best.result.info.mip_node_count as number },
       })
-    } else if (ls.every((l) => l.state === 'error')) setError(ls[0].error ?? 'فشل الحل')
+    } else if (ls.every((l) => l.state === 'error')) setError(ls[0].error ?? t('فشل الحل', 'Solve failed'))
   }
 
   const stopAll = () => {
@@ -136,41 +139,44 @@ export default function Studio() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">استوديو الحل</h1>
-          <p className="text-muted">حمّل أي نموذج من الأبحاث أو من جهازك، عدّل كل خيار في HiGHS، وتابع الحل لحظة بلحظة.</p>
+          <h1 className="text-2xl font-bold">{t('استوديو الحل', 'Solver studio')}</h1>
+          <p className="text-muted">{t('حمّل أي نموذج من الأبحاث أو من جهازك، عدّل كل خيار في HiGHS، وتابع الحل لحظة بلحظة.', 'Load any research model or your own, tune every HiGHS option, and follow the solve live.')}</p>
         </div>
         <Segmented
           value={mode}
           onChange={(m) => !running && setMode(m)}
           options={[
-            { value: 'single', label: <span className="flex items-center gap-1.5"><Play className="size-4" />تشغيل واحد</span> },
-            { value: 'race', label: <span className="flex items-center gap-1.5"><Zap className="size-4" />سباق متوازٍ على {raceSize} نواة</span> },
+            { value: 'single', label: <span className="flex items-center gap-1.5"><Play className="size-4" />{t('تشغيل واحد', 'Single run')}</span> },
+            { value: 'race', label: <span className="flex items-center gap-1.5"><Zap className="size-4" />{t(`سباق متوازٍ على ${raceSize} نواة`, `Parallel race on ${raceSize} cores`)}</span> },
           ]}
         />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-        <Card title="1 · النموذج" subtitle={picked ? <span>المحدد: <bdi className="font-mono">{pickedName(picked)}</bdi>{libModel && ` · ${libModel.stats.cols} متغير × ${libModel.stats.rows} قيد`}</span> : 'اختر نموذجًا'}>
+        <Card title={t('1 · النموذج', '1 · Model')} subtitle={picked ? <span>{t('المحدد', 'Selected')}: <bdi className="font-mono">{pickedName(picked)}</bdi>{libModel && ` · ${libModel.stats.cols} ${t('متغير', 'variables')} × ${libModel.stats.rows} ${t('قيد', 'rows')}`}</span> : t('اختر نموذجًا', 'Choose a model')}>
           <ModelPicker value={picked} onChange={setPicked} initialId={params.get('model')} />
         </Card>
-        <Card title="2 · خيارات المحلّل" subtitle="HiGHS 1.16 — WebAssembly">
+        <Card title={t('2 · خيارات المحلّل', '2 · Solver options')} subtitle="HiGHS 1.16 — WebAssembly">
           <SolverOptions value={opts} onChange={setOpts} />
         </Card>
       </div>
 
       {mode === 'race' && (
         <div className="rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-sm leading-relaxed">
-          <b>سباق الإستراتيجيات:</b> يُشغَّل النموذج نفسه على <b className="num">{raceSize}</b> عامل في نفس الوقت (عامل لكل نواة)، كل عامل بإعدادات مختلفة (بذور عشوائية، Presolve، جهد الاستدلال، خوارزمية Simplex/IPM). أول عامل يصل لإجابة نهائية يفوز ويُوقَف الباقي. هذه هي الطريقة العملية لاستغلال عدة أنوية مع محلّل WebAssembly أحادي الخيط.
+          {t(
+            `سباق الإستراتيجيات: يُشغَّل النموذج نفسه على ${raceSize} عامل في نفس الوقت (عامل لكل نواة)، كل عامل بإعدادات مختلفة (بذور عشوائية، Presolve، جهد الاستدلال، خوارزمية Simplex/IPM). أول عامل يصل لإجابة نهائية يفوز ويُوقَف الباقي. هذه هي الطريقة العملية لاستغلال عدة أنوية مع محلّل WebAssembly أحادي الخيط.`,
+            `Strategy race: the same model runs on ${raceSize} workers at once (one per core), each with different settings (random seeds, presolve, heuristic effort, simplex/IPM). The first worker to reach a definitive answer wins and the rest are stopped. This is the practical way to use several cores with a single-threaded WebAssembly solver.`,
+          )}
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" icon={<Play className="size-4" />} disabled={!picked || running} onClick={() => void go()}>
-          {mode === 'race' ? `ابدأ السباق (${raceSize} نواة)` : 'حُلّ النموذج'}
+          {mode === 'race' ? t(`ابدأ السباق (${raceSize} نواة)`, `Start race (${raceSize} cores)`) : t('حُلّ النموذج', 'Solve model')}
         </Button>
         {running && (
           <Button variant="danger" icon={<Square className="size-4" />} onClick={stopAll}>
-            إيقاف {canStopGracefully() ? '(مع الاحتفاظ بأفضل حل)' : ''}
+            {t('إيقاف', 'Stop')} {canStopGracefully() ? t('(مع الاحتفاظ بأفضل حل)', '(keep best solution)') : ''}
           </Button>
         )}
         {running && (
@@ -196,25 +202,25 @@ export default function Studio() {
                   <span className="size-2.5 rounded-full" style={{ background: LANE_COLORS[i % LANE_COLORS.length] }} />
                   <span className="text-sm font-semibold">
                     <Cpu className="me-1 inline size-3.5 text-faint" />
-                    نواة {i + 1}
+                    {t('نواة', 'Core')} {i + 1}
                   </span>
                   <span className="ms-auto">
                     {winner === i ? (
-                      <Badge tone="good"><Trophy className="size-3" />الفائز</Badge>
+                      <Badge tone="good"><Trophy className="size-3" />{t('الفائز', 'Winner')}</Badge>
                     ) : l.state === 'running' ? (
-                      <Badge tone="accent">يعمل</Badge>
+                      <Badge tone="accent">{t('يعمل', 'Running')}</Badge>
                     ) : l.state === 'queued' ? (
-                      <Badge>في الانتظار</Badge>
+                      <Badge>{t('في الانتظار', 'Queued')}</Badge>
                     ) : l.state === 'stopped' ? (
-                      <Badge>أُوقف</Badge>
+                      <Badge>{t('أُوقف', 'Stopped')}</Badge>
                     ) : l.state === 'error' ? (
-                      <Badge tone="bad">خطأ</Badge>
+                      <Badge tone="bad">{t('خطأ', 'Error')}</Badge>
                     ) : (
-                      <Badge tone={r ? statusTone(r.statusCode) : 'neutral'}>{r?.status}</Badge>
+                      <Badge tone={r ? statusTone(r.statusCode) : 'neutral'}>{statusLabel(r?.statusCode, r?.status, t.lang)}</Badge>
                     )}
                   </span>
                 </div>
-                <div className="text-sm">{l.strategy.label}</div>
+                <div className="text-sm">{t.pick(l.strategy.label)}</div>
                 <div className="truncate font-mono text-[11px] text-faint" dir="ltr" style={{ textAlign: 'start' }}>{l.strategy.description}</div>
                 <div className="num mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs text-muted" dir="ltr">
                   <span>obj {fmtNum(r ? r.objective : p?.primal, 4)}</span>
@@ -230,13 +236,13 @@ export default function Studio() {
 
       {lanes.length > 0 && (
         <div className="grid gap-5 xl:grid-cols-2">
-          <Card title="تقدّم الحدود (Primal / Dual)" subtitle={isMip ? 'الخط المتصل = أفضل حل موجود، المتقطع = أفضل حد مُثبَت' : 'النماذج الخطية تُحل غالبًا دون نقاط تقدّم كثيرة'}>
+          <Card title={t('تقدّم الحدود (Primal / Dual)', 'Bound progress (primal / dual)')} subtitle={isMip ? t('الخط المتصل = أفضل حل موجود، المتقطع = أفضل حد مُثبَت', 'Solid = best solution found, dashed = best proven bound') : t('النماذج الخطية تُحل غالبًا دون نقاط تقدّم كثيرة', 'LPs usually solve with few progress points')}>
             <BoundChart lanes={lanes.map((l, i) => ({ label: lanes.length > 1 ? `#${i + 1}` : 'HiGHS', points: l.points }))} published={libModel?.published?.objective} />
           </Card>
           <Card
             title={
               <span className="flex items-center gap-2">
-                <Flag className="size-4" /> سجل المحلّل {lanes.length > 1 && <span className="text-muted">— نواة {focus + 1}</span>}
+                <Flag className="size-4" /> {t('سجل المحلّل', 'Solver log')} {lanes.length > 1 && <span className="text-muted">— {t('نواة', 'core')} {focus + 1}</span>}
               </span>
             }
           >

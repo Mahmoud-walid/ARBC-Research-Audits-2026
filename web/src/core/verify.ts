@@ -2,6 +2,7 @@
 // "strict" mode that closes the soundness gaps found in the audit.
 
 import { parseMPS, type MpsIssue, type MpsModel } from './mps'
+import { L } from '../lib/i18n'
 import { parseProofFile, ProofParseError, treeStats, type CertModel, type ProofFile, type ProofNode } from './proof'
 import { checkPrimal, checkWellFormed, evalLin, LeafEvaluator, verifyOptimalCert } from './kernel'
 import { absBig, ratAdd, ratDiv, ratMul, ratNeg, ratToDecimal, ratToNumber, ratZero, type Rat } from './rational'
@@ -10,9 +11,9 @@ export type VerifyMode = 'classic' | 'strict'
 
 export interface CheckItem {
   id: string
-  label: string
+  label: L
   status: 'pass' | 'fail' | 'skip' | 'warn'
-  detail?: string
+  detail?: L
 }
 
 export interface VerifyReport {
@@ -20,7 +21,7 @@ export interface VerifyReport {
   accepted: boolean
   verdict: 'EXACT_GLOBAL_OPTIMUM' | 'CERTIFIED_EPS_OPTIMAL' | 'REJECTED'
   rejectStage?: string
-  rejectReason?: string
+  rejectReason?: L
   cliLine: string
   checks: CheckItem[]
   mpsIssues: MpsIssue[]
@@ -159,33 +160,45 @@ export function verify(mpsText: string, proofText: string, mode: VerifyMode, onP
     timings.totalMs = performance.now() - t0
     return { ...r, mode, checks, timings }
   }
-  const reject = (stage: string, reason: string, cliLine: string, extra: Partial<VerifyReport> = {}) =>
+  const reject = (stage: string, reason: L, cliLine: string, extra: Partial<VerifyReport> = {}) =>
     done({ accepted: false, verdict: 'REJECTED', rejectStage: stage, rejectReason: reason, cliLine, mpsIssues: extra.mpsIssues ?? [], ...extra })
+  const same = (x: string): L => ({ ar: x, en: x })
+
+  const LBL = {
+    mps: L('قراءة ملف MPS الأصلي بأعداد كسرية دقيقة', 'Read the original MPS file in exact rational arithmetic'),
+    mpsStrict: L('سلامة ملف MPS (أجزاء يتجاهلها مدقّق Lean)', 'MPS completeness (parts the Lean verifier ignores)'),
+    proof: L('قراءة شهادة .arbcproof', 'Read the .arbcproof certificate'),
+    match: L('تطابق الشهادة مع MPS (حدود، صحيحية، هدف، كل معامل وكل RHS)', 'Certificate matches the MPS (bounds, integrality, objective, every coefficient and RHS)'),
+    unbounded: L('لا ورقة تعتمد على حد مُصطنع لمتغير غير محدود', 'No leaf relies on a synthetic bound of an unbounded variable'),
+    wf: L('سلامة البنية (لا تكرار، كل متغير له حدود)', 'Well-formed (no duplicates, every variable has bounds)'),
+    primal: L('جدوى الحل: كل قيد وكل حد وكل شرط صحيحية', 'Primal feasibility: every row, bound and integrality rule'),
+    tree: L('شجرة البرهان (Branch & Bound + حدود ثنائية + Farkas)', 'Proof tree (branch & bound + dual bounds + Farkas)'),
+  }
 
   const mps = parseMPS(mpsText)
-  checks.push({ id: 'mps', label: 'قراءة ملف MPS الأصلي بأعداد كسرية دقيقة', status: 'pass', detail: `${mps.varNames.length} متغير · ${mps.rowSense.length} صف · ${mps.nnz} معامل` })
+  checks.push({ id: 'mps', label: LBL.mps, status: 'pass', detail: L(`${mps.varNames.length} متغير · ${mps.rowSense.length} صف · ${mps.nnz} معامل`, `${mps.varNames.length} variables · ${mps.rowSense.length} rows · ${mps.nnz} nonzeros`) })
   const errs = mps.issues.filter((i) => i.level === 'error')
   if (errs.length) {
     checks.push({
       id: 'mps-strict',
-      label: 'سلامة ملف MPS (أجزاء يتجاهلها مدقّق Lean)',
+      label: LBL.mpsStrict,
       status: strict ? 'fail' : 'warn',
-      detail: `${errs.length} مشكلة: ${errs[0].message}`,
+      detail: L(`${errs.length} مشكلة: ${errs[0].message.ar}`, `${errs.length} issue(s): ${errs[0].message.en}`),
     })
     if (strict) {
       timings.parseMs = performance.now() - t0
       return reject('MPS_UNSUPPORTED', errs[0].message, `[REJECTED] STRICT_MPS_UNSUPPORTED: ${errs[0].code}`, { mpsIssues: mps.issues })
     }
   } else {
-    checks.push({ id: 'mps-strict', label: 'سلامة ملف MPS (أجزاء يتجاهلها مدقّق Lean)', status: 'pass', detail: 'لا توجد أقسام أو حدود أو أرقام مُسقَطة' })
+    checks.push({ id: 'mps-strict', label: LBL.mpsStrict, status: 'pass', detail: L('لا توجد أقسام أو حدود أو أرقام مُسقَطة', 'No dropped sections, bounds or numbers') })
   }
 
   let p: ProofFile
   try {
     p = parseProofFile(proofText)
   } catch (e) {
-    const msg = e instanceof ProofParseError ? e.message : String(e)
-    checks.push({ id: 'proof', label: 'قراءة شهادة .arbcproof', status: 'fail', detail: msg })
+    const msg = e instanceof ProofParseError ? e.l : same(String(e))
+    checks.push({ id: 'proof', label: LBL.proof, status: 'fail', detail: msg })
     return reject('PROOF_PARSE_ERROR', msg, '[REJECTED] PROOF_PARSE_ERROR', { mpsIssues: mps.issues })
   }
   timings.parseMs = performance.now() - t0
@@ -207,45 +220,46 @@ export function verify(mpsText: string, proofText: string, mode: VerifyMode, onP
     objStarScaled: objStar.toString(),
     relGap: objStar === 0n ? (p.eps === 0n ? 0 : Infinity) : ratToNumber({ num: absBig(p.eps), den: absBig(objStar) }),
   }
-  checks.push({ id: 'proof', label: 'قراءة شهادة .arbcproof', status: 'pass', detail: `Sx=${p.sx} · eps=${p.eps} · ${ts.nodes} عقدة` })
+  checks.push({ id: 'proof', label: LBL.proof, status: 'pass', detail: L(`Sx=${p.sx} · eps=${p.eps} · ${ts.nodes} عقدة`, `Sx=${p.sx} · eps=${p.eps} · ${ts.nodes} nodes`) })
 
   const tm = performance.now()
   let objK: [bigint, bigint] | null = null
   try {
     objK = verifyMatchesMPS(mps, p.model, p.sx, strict).objK
-    checks.push({ id: 'match', label: 'تطابق الشهادة مع MPS (حدود، صحيحية، هدف، كل معامل وكل RHS)', status: 'pass', detail: 'MPS_MATCH=EXACT' })
+    checks.push({ id: 'match', label: LBL.match, status: 'pass', detail: same('MPS_MATCH=EXACT') })
   } catch (e) {
     const msg = (e as Error).message
-    checks.push({ id: 'match', label: 'تطابق الشهادة مع MPS (حدود، صحيحية، هدف، كل معامل وكل RHS)', status: 'fail', detail: msg })
+    checks.push({ id: 'match', label: LBL.match, status: 'fail', detail: same(msg) })
     timings.matchMs = performance.now() - tm
-    return reject('MODEL_MISMATCH_WITH_MPS', msg, `[REJECTED] MODEL_MISMATCH_WITH_MPS: ${msg}`, common)
+    return reject('MODEL_MISMATCH_WITH_MPS', L(`الشهادة لا تطابق ملف MPS: ${msg}`, `certificate does not match the MPS: ${msg}`), `[REJECTED] MODEL_MISMATCH_WITH_MPS: ${msg}`, common)
   }
   const ub = unboundedSafe(mps, p.model, p.tree)
   timings.matchMs = performance.now() - tm
   if (ub) {
-    checks.push({ id: 'unbounded', label: 'لا ورقة تعتمد على حد مُصطنع لمتغير غير محدود', status: 'fail', detail: ub })
+    checks.push({ id: 'unbounded', label: LBL.unbounded, status: 'fail', detail: same(ub) })
     const msg = 'proof leaf illegally relied on synthetic bound for an originally unbounded MPS variable'
-    return reject('MODEL_MISMATCH_WITH_MPS', ub, `[REJECTED] MODEL_MISMATCH_WITH_MPS: ${msg}`, common)
+    return reject('MODEL_MISMATCH_WITH_MPS', L(`ورقة اعتمدت على حد مُصطنع: ${ub}`, ub), `[REJECTED] MODEL_MISMATCH_WITH_MPS: ${msg}`, common)
   }
-  checks.push({ id: 'unbounded', label: 'لا ورقة تعتمد على حد مُصطنع لمتغير غير محدود', status: 'pass' })
+  checks.push({ id: 'unbounded', label: LBL.unbounded, status: 'pass' })
 
   const tk = performance.now()
   const wf = checkWellFormed(p.model)
   const prim = wf ? 'skip' : checkPrimal(p.model, p.sx, p.xVals)
   const kr = verifyOptimalCert(p.model, p.sx, p.xVals, p.tree, p.eps, { strictDI: strict }, onProgress)
   timings.kernelMs = performance.now() - tk
-  checks.push({ id: 'wf', label: 'سلامة البنية (لا تكرار، كل متغير له حدود)', status: wf ? 'fail' : 'pass', detail: wf ?? undefined })
+  checks.push({ id: 'wf', label: LBL.wf, status: wf ? 'fail' : 'pass', detail: wf ?? undefined })
   checks.push({
     id: 'primal',
-    label: 'جدوى الحل: كل قيد وكل حد وكل شرط صحيحية',
+    label: LBL.primal,
     status: prim === 'skip' ? 'skip' : prim ? 'fail' : 'pass',
-    detail: typeof prim === 'string' && prim !== 'skip' ? prim : undefined,
+    detail: prim && prim !== 'skip' ? prim : undefined,
   })
+  const tf = kr.failure?.check === 'tree' ? kr.failure : undefined
   checks.push({
     id: 'tree',
-    label: 'شجرة البرهان (Branch & Bound + حدود ثنائية + Farkas)',
-    status: kr.failure?.check === 'tree' ? 'fail' : kr.ok ? 'pass' : 'skip',
-    detail: kr.failure?.check === 'tree' ? `${kr.failure.message} — عند ${kr.failure.path}` : `${kr.leavesChecked} ورقة مُتحقَّق منها`,
+    label: LBL.tree,
+    status: tf ? 'fail' : kr.ok ? 'pass' : 'skip',
+    detail: tf ? L(`${tf.message.ar} — عند ${tf.path}`, `${tf.message.en} — at ${tf.path}`) : L(`${kr.leavesChecked} ورقة مُتحقَّق منها`, `${kr.leavesChecked} leaves checked`),
   })
 
   const nodes = ts.nodes

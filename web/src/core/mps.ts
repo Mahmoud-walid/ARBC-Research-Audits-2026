@@ -4,6 +4,7 @@
 
 import { parseExactRat, ratAdd, ratZero, type Rat } from './rational'
 import type { Sense } from './proof'
+import { L } from '../lib/i18n'
 
 export type IssueLevel = 'error' | 'warn' | 'info'
 
@@ -11,7 +12,7 @@ export interface MpsIssue {
   level: IssueLevel
   code: string
   line: number
-  message: string
+  message: L
 }
 
 export interface MpsModel {
@@ -45,7 +46,7 @@ const isInfinityToken = (t: string) => /^[+-]?(inf|infinity|1e\+?30|1\.0e\+?30)$
 export function parseMPS(content: string): MpsModel {
   const rawLines = content.split('\n')
   const issues: MpsIssue[] = []
-  const issue = (level: IssueLevel, code: string, line: number, message: string) => {
+  const issue = (level: IssueLevel, code: string, line: number, message: L) => {
     if (issues.length < 500) issues.push({ level, code, line, message })
   }
 
@@ -89,7 +90,7 @@ export function parseMPS(content: string): MpsModel {
       }
       if (EXTENSION_SECTIONS.has(hdr.toUpperCase()) || (toks.length === 1 && /^[A-Z_]+$/.test(hdr))) {
         unknownSection = hdr
-        issue('error', 'UNKNOWN_SECTION', lineNo, `قسم «${hdr}» غير مدعوم — مدقّق Lean يُكمل كأن سطوره جزء من القسم السابق (${sec || '—'}) ويُسقط محتواه بصمت.`)
+        issue('error', 'UNKNOWN_SECTION', lineNo, L(`قسم «${hdr}» غير مدعوم — مدقّق Lean يُكمل كأن سطوره جزء من القسم السابق (${sec || '—'}) ويُسقط محتواه بصمت.`, `Unsupported section “${hdr}” — the Lean verifier treats its lines as part of the previous section (${sec || '—'}) and silently drops them.`))
       }
       // Lean falls through and parses the line as data of the current section.
     }
@@ -105,10 +106,10 @@ export function parseMPS(content: string): MpsModel {
           const rn = toks[1]
           if (st === 'N') {
             if (objRowName.length === 0) objRowName = rn
-            else issue('info', 'EXTRA_N_ROW', lineNo, `صف N إضافي «${rn}» — يُعامَل كصف حر ويُتجاهل.`)
+            else issue('info', 'EXTRA_N_ROW', lineNo, L(`صف N إضافي «${rn}» — يُعامَل كصف حر ويُتجاهل.`, `Extra N row “${rn}” — treated as a free row and ignored.`))
           } else if (st === 'L' || st === 'G' || st === 'E') {
             const s: Sense = st === 'L' ? 'le' : st === 'G' ? 'ge' : 'eq'
-            if (rowMap.has(rn)) issue('error', 'DUPLICATE_ROW', lineNo, `الصف «${rn}» معرّف مرتين — النسخة الأولى تبقى صفًا فارغًا.`)
+            if (rowMap.has(rn)) issue('error', 'DUPLICATE_ROW', lineNo, L(`الصف «${rn}» معرّف مرتين — النسخة الأولى تبقى صفًا فارغًا.`, `Row “${rn}” is declared twice — the first copy is left as an empty row.`))
             const idx = rowSense.length
             rowMap.set(rn, idx)
             rowNames.push(rn)
@@ -116,7 +117,7 @@ export function parseMPS(content: string): MpsModel {
             rowEntries.push(new Map())
             rowRhs.push(ratZero)
           } else {
-            issue('error', 'BAD_ROW_TYPE', lineNo, `نوع صف غير معروف «${st}» — يُتجاهل.`)
+            issue('error', 'BAD_ROW_TYPE', lineNo, L(`نوع صف غير معروف «${st}» — يُتجاهل.`, `Unknown row type “${st}” — ignored.`))
           }
         }
         break
@@ -137,12 +138,12 @@ export function parseMPS(content: string): MpsModel {
             isInt.push(inIntBlock)
           }
           if (inIntBlock) isInt[vj] = true
-          if (toks.length % 2 === 0) issue('warn', 'ODD_FIELDS', lineNo, `سطر COLUMNS فيه حقل زائد يُتجاهل: «${trimmed}»`)
+          if (toks.length % 2 === 0) issue('warn', 'ODD_FIELDS', lineNo, L(`سطر COLUMNS فيه حقل زائد يُتجاهل: «${trimmed}»`, `COLUMNS line has a dangling field that is ignored: “${trimmed}”`))
           for (let p = 1; p + 1 < toks.length; p += 2) {
             const rn = toks[p]
             const rv = parseExactRat(toks[p + 1])
             if (rv === null) {
-              issue('error', 'BAD_NUMBER', lineNo, `رقم غير مقروء «${toks[p + 1]}» في COLUMNS — Lean يُسقط المعامل بصمت.`)
+              issue('error', 'BAD_NUMBER', lineNo, L(`رقم غير مقروء «${toks[p + 1]}» في COLUMNS — Lean يُسقط المعامل بصمت.`, `Unreadable number “${toks[p + 1]}” in COLUMNS — Lean silently drops the coefficient.`))
               continue
             }
             if (rn === objRowName) obj[vj] = ratAdd(obj[vj], rv)
@@ -152,7 +153,7 @@ export function parseMPS(content: string): MpsModel {
                 const mp = rowEntries[ri]
                 mp.set(vj, ratAdd(mp.get(vj) ?? ratZero, rv))
               } else {
-                issue('error', 'UNKNOWN_ROW', lineNo, `الصف «${rn}» غير معرّف في ROWS — Lean يتجاهل المعامل.`)
+                issue('error', 'UNKNOWN_ROW', lineNo, L(`الصف «${rn}» غير معرّف في ROWS — Lean يتجاهل المعامل.`, `Row “${rn}” is not declared in ROWS — Lean ignores the coefficient.`))
               }
             }
           }
@@ -177,15 +178,15 @@ export function parseMPS(content: string): MpsModel {
               const rv = parseExactRat(toks[p + 1])
               if (ri !== undefined) {
                 if (rv !== null) rowRhs[ri] = rv
-                else issue('error', 'BAD_NUMBER', lineNo, `قيمة RHS غير مقروءة «${toks[p + 1]}» — Lean يتركها صفرًا.`)
+                else issue('error', 'BAD_NUMBER', lineNo, L(`قيمة RHS غير مقروءة «${toks[p + 1]}» — Lean يتركها صفرًا.`, `Unreadable RHS value “${toks[p + 1]}” — Lean leaves it at zero.`))
               } else if (rn === objRowName) {
-                issue('info', 'OBJ_CONSTANT', lineNo, 'ثابت في دالة الهدف (RHS على صف N) — يُتجاهل؛ لا يؤثر على الحل الأمثل.')
+                issue('info', 'OBJ_CONSTANT', lineNo, L('ثابت في دالة الهدف (RHS على صف N) — يُتجاهل؛ لا يؤثر على الحل الأمثل.', 'Objective constant (RHS on the N row) — ignored; it does not change the optimal solution.'))
               } else {
-                issue('error', 'UNKNOWN_ROW', lineNo, `RHS لصف غير معرّف «${rn}».`)
+                issue('error', 'UNKNOWN_ROW', lineNo, L(`RHS لصف غير معرّف «${rn}».`, `RHS for an undeclared row “${rn}”.`))
               }
             }
           } else {
-            issue('warn', 'EXTRA_RHS_SET', lineNo, `متجه RHS إضافي «${rvec}» — يُتجاهل (يُستخدم الأول فقط).`)
+            issue('warn', 'EXTRA_RHS_SET', lineNo, L(`متجه RHS إضافي «${rvec}» — يُتجاهل (يُستخدم الأول فقط).`, `Extra RHS vector “${rvec}” — ignored (only the first is used).`))
           }
         }
         break
@@ -217,17 +218,17 @@ export function parseMPS(content: string): MpsModel {
           }
           const valOpt = valTok === null ? null : parseExactRat(valTok)
           if (valTok !== null && valOpt === null && !isInfinityToken(valTok)) {
-            issue('error', 'BAD_NUMBER', lineNo, `قيمة حد غير مقروءة «${valTok}» — Lean يحوّلها إلى ∞ (يُرخي القيد).`)
+            issue('error', 'BAD_NUMBER', lineNo, L(`قيمة حد غير مقروءة «${valTok}» — Lean يحوّلها إلى ∞ (يُرخي القيد).`, `Unreadable bound value “${valTok}” — Lean turns it into ∞ (relaxing the bound).`))
           }
           if (bndName.length === 0 && bn.length > 0) bndName = bn
           if (bn === bndName || bn.length === 0) {
             const vj = varMap.get(vn)
             if (vj === undefined) {
-              if (!unknownSection) issue('warn', 'UNKNOWN_VAR', lineNo, `حد لمتغير غير موجود «${vn}» — يُتجاهل.`)
+              if (!unknownSection) issue('warn', 'UNKNOWN_VAR', lineNo, L(`حد لمتغير غير موجود «${vn}» — يُتجاهل.`, `Bound for an unknown variable “${vn}” — ignored.`))
               break
             }
             if (!KNOWN_BOUNDS.has(btype)) {
-              if (!unknownSection) issue('error', 'UNSUPPORTED_BOUND', lineNo, `نوع الحد «${btype}» غير مدعوم (مثل SC شبه المستمر) — Lean يتجاهله بصمت.`)
+              if (!unknownSection) issue('error', 'UNSUPPORTED_BOUND', lineNo, L(`نوع الحد «${btype}» غير مدعوم (مثل SC شبه المستمر) — Lean يتجاهله بصمت.`, `Unsupported bound type “${btype}” (e.g. semi-continuous SC) — Lean silently ignores it.`))
               break
             }
             switch (btype) {
@@ -235,7 +236,7 @@ export function parseMPS(content: string): MpsModel {
               case 'UP':
                 ub[vj] = valOpt
                 if (valOpt && valOpt.num < 0n && lb[vj] && lb[vj]!.num === 0n)
-                  issue('warn', 'NEG_UP', lineNo, `حد أعلى سالب لـ «${vn}» مع حد أدنى 0 — بعض المحركات تجعل الأدنى −∞ هنا، وLean لا.`)
+                  issue('warn', 'NEG_UP', lineNo, L(`حد أعلى سالب لـ «${vn}» مع حد أدنى 0 — بعض المحركات تجعل الأدنى −∞ هنا، وLean لا.`, `Negative upper bound on “${vn}” with lower bound 0 — some solvers make the lower bound −∞ here; Lean does not.`))
                 break
               case 'FX': lb[vj] = valOpt; ub[vj] = valOpt; break
               case 'FR': lb[vj] = null; ub[vj] = null; break
@@ -246,7 +247,7 @@ export function parseMPS(content: string): MpsModel {
               case 'UI': isInt[vj] = true; ub[vj] = valOpt; break
             }
           } else if (!unknownSection) {
-            issue('warn', 'EXTRA_BOUND_SET', lineNo, `مجموعة حدود إضافية «${bn}» — تُتجاهل.`)
+            issue('warn', 'EXTRA_BOUND_SET', lineNo, L(`مجموعة حدود إضافية «${bn}» — تُتجاهل.`, `Extra bound set “${bn}” — ignored.`))
           }
         }
         break
@@ -255,7 +256,7 @@ export function parseMPS(content: string): MpsModel {
     }
   }
 
-  if (rangesLines > 0) issue('error', 'RANGES_IGNORED', 0, `${rangesLines} سطر في RANGES أُسقطت — الصفوف ذات المدى تُدقَّق بدون حدّها الثاني.`)
+  if (rangesLines > 0) issue('error', 'RANGES_IGNORED', 0, L(`${rangesLines} سطر في RANGES أُسقطت — الصفوف ذات المدى تُدقَّق بدون حدّها الثاني.`, `${rangesLines} RANGES line(s) dropped — ranged rows are verified without their second side.`))
 
   const rowTerms: [number, Rat][][] = []
   let nnz = 0
@@ -265,7 +266,7 @@ export function parseMPS(content: string): MpsModel {
     nnz += lst.length
     rowTerms.push(lst)
     if (lst.length === 0 && rowRhs[i].num !== 0n)
-      issue('error', 'EMPTY_ROW_RHS', 0, `الصف «${rowNames[i]}» بلا معاملات لكن RHS = ${rowRhs[i].num}/${rowRhs[i].den} — مدقّق Lean لا يراجع RHS هذا الصف إطلاقًا.`)
+      issue('error', 'EMPTY_ROW_RHS', 0, L(`الصف «${rowNames[i]}» بلا معاملات لكن RHS = ${rowRhs[i].num}/${rowRhs[i].den} — مدقّق Lean لا يراجع RHS هذا الصف إطلاقًا.`, `Row “${rowNames[i]}” has no coefficients but RHS = ${rowRhs[i].num}/${rowRhs[i].den} — the Lean verifier never checks this row's RHS.`))
   }
 
   return { name, maximize, varNames, obj, lb, ub, isInt, rowNames, rowSense, rowTerms, rowRhs, objRowName, issues, nnz }
