@@ -1,0 +1,40 @@
+{
+  "name": "arbc-lab",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "library": "node scripts/build-library.mjs",
+    "predev": "npm run library",
+    "dev": "vite",
+    "prebuild": "npm run library",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "parity": "tsx scripts/verify-corpus.ts",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "fflate": "^0.8.4",
+    "highs": "^1.16.1",
+    "lucide-react": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.18",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
