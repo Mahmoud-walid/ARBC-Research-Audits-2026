@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "parity": "tsx scripts/verify-corpus.ts",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "guide": "tsx scripts/build-guide.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^6.0.1",

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Activity, Bug, Cpu, FlaskConical, GitBranch, History, Home as HomeIcon, Languages, Layers, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react'
+import { Activity, BookOpen, Bug, Cpu, FlaskConical, GitBranch, History, Home as HomeIcon, Languages, Layers, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react'
 import { CoreSelector } from './components/CoreSelector'
 import { cx } from './components/ui'
 import { href, useRoute, type Route } from './lib/router'
@@ -15,6 +15,7 @@ const Verifier = lazy(() => import('./pages/Verifier'))
 const AttackLab = lazy(() => import('./pages/AttackLab'))
 const Device = lazy(() => import('./pages/Device'))
 const HistoryPage = lazy(() => import('./pages/History'))
+const Guide = lazy(() => import('./pages/Guide'))
 
 const NAV: { route: Route; label: L; icon: typeof HomeIcon }[] = [
   { route: 'home', label: L('الرئيسية', 'Home'), icon: HomeIcon },
@@ -24,6 +25,7 @@ const NAV: { route: Route; label: L; icon: typeof HomeIcon }[] = [
   { route: 'lab', label: L('مختبر الثغرات', 'Attack lab'), icon: Bug },
   { route: 'device', label: L('الجهاز والأداء', 'Device & performance'), icon: Cpu },
   { route: 'history', label: L('السجل', 'History'), icon: History },
+  { route: 'guide', label: L('الدليل', 'Guide'), icon: BookOpen },
 ]
 
 export default function App() {
@@ -117,9 +119,15 @@ export default function App() {
           {route === 'lab' && <AttackLab />}
           {route === 'device' && <Device />}
           {route === 'history' && <HistoryPage />}
+          {route === 'guide' && <Guide />}
         </Suspense>
       </main>
       <footer className="border-t border-line py-6 text-center text-xs text-faint">
+        <a href={href('guide')} className="mb-1 inline-flex items-center gap-1 text-muted hover:text-accent">
+          <BookOpen className="size-3.5" />
+          {t('دليل الاستخدام', 'User guide')}
+        </a>
+        <br />
         {t(
           'كل الحسابات تجري داخل متصفحك (WebAssembly + Web Workers) — لا خادم ولا رفع بيانات · المحلّل: HiGHS (MIT) · المدقّق: نسخة TypeScript مطابقة لمدقّق Lean',
           'Everything runs in your browser (WebAssembly + Web Workers) — no server, no uploads · Solver: HiGHS (MIT) · Verifier: TypeScript port matching the Lean verifier',

@@ -1,8 +1,8 @@
 // Hash router: works on any static host (GitHub Pages, Vercel, Netlify, Cloudflare) without rewrites.
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'home' | 'studio' | 'batch' | 'verify' | 'lab' | 'device' | 'history'
-const ROUTES: Route[] = ['home', 'studio', 'batch', 'verify', 'lab', 'device', 'history']
+export type Route = 'home' | 'studio' | 'batch' | 'verify' | 'lab' | 'device' | 'history' | 'guide'
+const ROUTES: Route[] = ['home', 'studio', 'batch', 'verify', 'lab', 'device', 'history', 'guide']
 
 function parse(): { route: Route; params: URLSearchParams } {
   const h = location.hash.replace(/^#\/?/, '')

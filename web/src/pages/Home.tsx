@@ -1,4 +1,4 @@
-import { ArrowRight, Bug, Cpu, FlaskConical, Layers, Lock, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ArrowRight, BookOpen, Bug, Cpu, FlaskConical, Layers, Lock, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useManifest } from '../components/ModelPicker'
 import { Badge, Card, Mono } from '../components/ui'
 import { href, type Route } from '../lib/router'
@@ -74,6 +74,10 @@ export default function Home() {
             <a href={href('lab')} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line px-5 hover:bg-surface-2">
               <Bug className="size-4 text-bad" />
               {t('شاهد الثغرات', 'See the holes')}
+            </a>
+            <a href={href('guide')} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line px-5 hover:bg-surface-2">
+              <BookOpen className="size-4 text-accent" />
+              {t('دليل الاستخدام', 'User guide')}
             </a>
           </div>
         </div>
